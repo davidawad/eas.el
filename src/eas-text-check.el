@@ -251,6 +251,7 @@ maps keys to cells."
                                       (not (string-match-p "[▀-▟]" (substring-no-properties text pos next))))
                                  b bg))))
           (when (and (stringp fg) (not (member (cons fg under) seen)) (eas-text-ink--rgb fg)
+                     (not (eas-text-ink-ansi-p fg))
                      (string-match-p "[^[:space:]]" (substring-no-properties text pos next)))
             (push (cons fg under) seen)
             (let ((ratio (eas-text-ink-contrast fg under)))

@@ -134,6 +134,22 @@ frame's background; see `eas-text-ink-legible'."
   (eas-text-ink--legible color (cons background (if eas-text-ink--colors (cdr eas-text-ink--colors)
                                                   (eas-text-ink-foreground)))))
 
+(defconst eas-text-ink-ansi-names
+  '("black" "red" "green" "yellow" "blue" "magenta" "cyan" "white"
+    "brightblack" "brightred" "brightgreen" "brightyellow" "brightblue"
+    "brightmagenta" "brightcyan" "brightwhite" "unspecified-fg" "unspecified-bg")
+  "The terminal's own color names: a tty frame draws them in its palette.")
+
+(defvar eas-text-ink-terminal nil
+  "Non-nil: `eas-text-ink-ansi-names' are the terminal's own colors.
+They are drawn as they are, never made legible, and the contrast check
+skips them: the terminal's theme picked them for its background.  A
+caller rendering in the terminal's palette binds it.")
+
+(defun eas-text-ink-ansi-p (color)
+  "Non-nil when COLOR is a terminal color while `eas-text-ink-terminal'."
+  (and eas-text-ink-terminal (member color eas-text-ink-ansi-names)))
+
 (defun eas-text-ink--legible (color colors)
   "COLOR made legible on the (BACKGROUND . INK) of COLORS, memoized."
   (let* (;; One table per (BACKGROUND . INK): a hit parses nothing (eas-b2s.1).
@@ -141,13 +157,16 @@ frame's background; see `eas-text-ink-legible'."
                     (puthash (cons (car colors) (cdr colors)) (make-hash-table :test 'equal)
                              eas-text-ink--memo)))
          (hit (gethash color table 'eas-text-ink--none)))
-    (if (not (eq hit 'eas-text-ink--none)) hit
+    (cond
+     ((eas-text-ink-ansi-p color) color)
+     ((not (eq hit 'eas-text-ink--none)) hit)
+     (t
       (puthash color
                (if (not (eas-text-ink--rgb color)) (unless (equal color "transparent") color)
                  (let ((bg (car colors)) (ink (cdr colors)))
                    (if (>= (eas-text-ink-contrast color bg) eas-text-ink-min-contrast) color
                      (eas-text-ink--adjust color bg ink))))
-               table))))
+               table)))))
 
 (defun eas-text-ink-shade (&optional mode)
   "Return the background of brushed cells for MODE.

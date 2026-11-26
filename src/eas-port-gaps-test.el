@@ -385,5 +385,16 @@
     ;; The tint is the fill: no shade glyph repeats it.
     (should-not (string-match-p "[░▒▓█]" text))))
 
+(ert-deftest eas-port-gaps-text-terminal-colors-pass-through ()
+  "ANSI names draw in the terminal's palette while `eas-text-ink-terminal'."
+  (let ((eas-text-ink--memo (make-hash-table :test 'equal)))
+    (should (equal (eas-text-ink-legible-on "blue" "#282828") (eas-text-ink-legible-on "#0000ff" "#282828")))
+    (let ((eas-text-ink-terminal t))
+      (should (equal (eas-text-ink-legible-on "blue" "#282828") "blue"))
+      (should (equal (eas-text-ink-legible-on "brightblack" "#282828") "brightblack"))
+      ;; A CSS hex is still made legible.
+      (should-not (equal (eas-text-ink-legible-on "#0000ff" "#282828") "#0000ff")))
+    (should (eas-text-tint "brightblack" 0.1))))
+
 (provide 'eas-port-gaps-test)
 ;;; eas-port-gaps-test.el ends here

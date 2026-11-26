@@ -358,5 +358,32 @@
     (should-not (seq-some (lambda (m) (seq-some (lambda (i) (plist-get i :dropped)) (plist-get m :items)))
                           (eas-port-gaps-test--marks (eas-compile spec) "text")))))
 
+(ert-deftest eas-port-gaps-text-see-through-fill-tints-under-marks ()
+  "A translucent fill drawn last never covers a line; it tints the cells (fc-gty.32)."
+  (let* ((spec '(:data (:values [(:x 0 :y 0) (:x 10 :y 10)])
+                 :layer [(:mark (:type "line" :color "#d62728")
+                          :encoding (:x (:field "x" :type "quantitative") :y (:field "y" :type "quantitative")))
+                         (:data (:values [(:x0 0 :x1 10 :y0 0 :y1 10)])
+                          :mark (:type "rect" :color "#1f77b4" :opacity 0.1)
+                          :encoding (:x (:field "x0" :type "quantitative") :x2 (:field "x1")
+                                     :y (:field "y0" :type "quantitative") :y2 (:field "y1")))]))
+         (text (let ((eas-text-background-mode 'light))
+                 (eas-text-render (eas-compile spec :target 'text :size '(:cols 30 :rows 10)))))
+         (line-cells 0) (tinted 0))
+    (dotimes (i (length text))
+      (let ((face (get-text-property i 'face text)))
+        (when (and (consp face) (keywordp (car face)))
+          (when (equal (plist-get face :background) (let ((eas-text-background-mode 'light))
+                                                       (eas-text-tint "#1f77b4" 0.1)))
+            (cl-incf tinted)
+            (when (and (stringp (plist-get face :foreground))
+                       (string-match-p "[^[:space:]░]" (string (aref text i))))
+              (cl-incf line-cells))))))
+    (should (> tinted 20))
+    ;; The line's glyphs show on the tint instead of being buried.
+    (should (> line-cells 5))
+    ;; The tint is the fill: no shade glyph repeats it.
+    (should-not (string-match-p "[░▒▓█]" text))))
+
 (provide 'eas-port-gaps-test)
 ;;; eas-port-gaps-test.el ends here

@@ -47,7 +47,7 @@ eas-text-check.el uses it to prove every item lands in a cell.")
   "The (VIEW-ID MARK-ID INDEX) being drawn, for `eas-text-trace'.")
 
 (cl-defstruct (eas-text--grid (:constructor eas-text--grid-make))
-  cols rows cw ch chars props prio dots dot-props dot-prio cover bands brush)
+  cols rows cw ch chars props prio dots dot-props dot-prio cover bands brush tint)
 
 (defun eas-text--new (scene &optional shape-only)
   "An empty grid sized for SCENE.
@@ -66,7 +66,7 @@ With SHAPE-ONLY, only its size: `eas-text--fill' allocates the cells."
           (eas-text--grid-prio g) (make-vector n -1) (eas-text--grid-dots g) (make-vector n 0)
           (eas-text--grid-dot-props g) (make-vector n nil) (eas-text--grid-dot-prio g) (make-vector n -1)
           (eas-text--grid-cover g) (make-vector n 0.0) (eas-text--grid-bands g) (make-hash-table :test 'eql)
-          (eas-text--grid-brush g) (make-vector n nil))
+          (eas-text--grid-brush g) (make-vector n nil) (eas-text--grid-tint g) (make-vector n nil))
     g))
 
 (defvar eas-text--dot-prio 2
@@ -99,14 +99,23 @@ its cell, so a later frame knows which steps a changed row needs."
   "Non-nil when this frame may write ROW (see `eas-text--mask')."
   (or (null eas-text--mask) (aref eas-text--mask row)))
 
+(defvar eas-text--tint nil
+  "Nil, or the background color a see-through fill being drawn tints.
+Bound by `eas-text--mark' while it draws a translucent fill: every cell
+the fill reaches takes it as a background, under whatever glyph wins
+the cell (fc-gty.32).")
+
 (defun eas-text--put (g col row char props prio &optional cover)
   "Put CHAR with PROPS at COL ROW of grid G when PRIO wins.
 COVER ranks a bar's glyph (`eas-text--coverage'): within one priority
 \(one mark) it takes a cell only from a lower rank, so a bar's thin end
-cannot replace its neighbour's full block."
+cannot replace its neighbour's full block.  While `eas-text--tint' is
+set the cell takes that background whether or not CHAR wins it."
   (when (and (< -1 col (eas-text--grid-cols g)) (< -1 row (eas-text--grid-rows g)))
     (let* ((i (+ col (* row (eas-text--grid-cols g))))
            (old (aref (eas-text--grid-prio g) i)))
+      (when (and eas-text--tint (eas-text--writable-p row))
+        (aset (eas-text--grid-tint g) i eas-text--tint))
       (when (and eas-text-trace eas-text-trace-item) (funcall eas-text-trace col row))
       (when (and (eas-text--touch row) (>= prio old)
                  (or (null cover) (> prio old) (> cover (aref (eas-text--grid-cover g) i))))
@@ -527,6 +536,12 @@ which carries the bar's end."
       (cond ((<= alpha 0.25) ?░) ((<= alpha 0.5) ?▒) (t ?▓))
     char))
 
+(defun eas-text--tinted (glyph)
+  "Return GLYPH, or a blank when a tint (`eas-text--tint') draws the fill.
+A see-through region's light shade (░ ▒) would only repeat its tint;
+a bar keeps its shade, which carries its ends."
+  (if (and eas-text--tint (memq glyph '(?░ ?▒))) ?\s glyph))
+
 (defun eas-text--cells (p len size)
   "(FIRST . END) cells of SIZE pixels a span from P of LEN pixels rounds to.
 A span narrower than a cell takes the cell holding its middle."
@@ -620,6 +635,7 @@ rect less than opaque shades its full cells (`eas-text--translucent')."
                              (glyph
                               (when (and (< -1 col gcols) (< -1 row grows) (eas-text--touch row))
                                 (let* ((i (+ col (* row gcols))) (old (aref vprio i)) (cover (eas-text--coverage glyph)))
+                                  (when eas-text--tint (aset (eas-text--grid-tint g) i eas-text--tint))
                                   (when (and (>= prio old) (or (> prio old) (> cover (aref vcover i))))
                                     (aset vchars i glyph) (aset vprops i props) (aset vprio i prio) (aset vcover i cover)))))
                              ;; The brush shades its cells whatever they hold
@@ -693,7 +709,11 @@ sits under strokes.  Later marks win ties."
              for type = (plist-get mark :mark)
              do (cl-incf k)
              collect (+ (min k 99) 0.0
-                        (* 100 (cond ((member type eas-text--fills) 1)
+                        ;; A mostly see-through fill (a band, a zone) sits under every
+                        ;; other mark: its glyph only shows in cells nothing else takes,
+                        ;; and it tints the background of the rest (fc-gty.32).
+                        (* 100 (cond ((and (member type eas-text--fills) (eas-text--translucent-p mark)) 0.5)
+                                     ((member type eas-text--fills) 1)
                                      ((member type '("rule" "tick" "line" "trail"))
                                       (if (seq-some (lambda (m) (and (member (plist-get m :mark) eas-text--fills)
                                                                      (not (eas-text--translucent-p m))))
@@ -762,7 +782,14 @@ the same, whose rows miss the mask, is not drawn again."
          (items (plist-get mark :items)) (n (length items))
          (old-items (and info eas-text--mask (aref info 0))) (old-ranges (and info (aref info 1)))
          (ranges (and info (let ((v (aref info 2))) (if (and v (= (length v) n)) v (make-vector n nil)))))
-         (wide (eas-text--wide-p mark)))
+         (wide (eas-text--wide-p mark))
+         (eas-text--tint (and (member (plist-get mark :mark) eas-text--fills) (eas-text--translucent-p mark)
+                              (> n 0)
+                              (let ((item (elt items 0)))
+                                (eas-text-tint (let ((f (plist-get item :fill)))
+                                                 (if (or (null f) (equal f "none")) (plist-get item :stroke) f))
+                                               (* (or (plist-get item :opacity) 1)
+                                                  (or (plist-get item :fillOpacity) 1)))))))
      (let ((arcs (and (equal (plist-get mark :mark) "arc") (make-hash-table :test 'eql))))
       (seq-do-indexed
        (lambda (item i)
@@ -968,12 +995,69 @@ left out, as Vega's labelOverlap drops it, so no label is garbled."
     (setq eas-text--row-vectors (vconcat eas-text--row-vectors (make-vector (- (1+ n) (length eas-text--row-vectors)) nil))))
   (or (aref eas-text--row-vectors n) (aset eas-text--row-vectors n (make-vector n nil))))
 
+(defcustom eas-text-tint-background nil
+  "The background see-through fills blend against in text, or nil.
+Nil uses the background the text ink is read against
+\(`eas-text-ink-background'), which follows the terminal."
+  :type '(choice (const :tag "Automatic" nil) color)
+  :group 'eas)
+
+(defconst eas-text--bright-colors
+  '(("brightblack" . "#7f7f7f") ("brightred" . "#ff0000") ("brightgreen" . "#00ff00")
+    ("brightyellow" . "#ffff00") ("brightblue" . "#5c5cff") ("brightmagenta" . "#ff00ff")
+    ("brightcyan" . "#00ffff") ("brightwhite" . "#ffffff"))
+  "The bright ANSI colors as xterm draws them, for tty color names.")
+
+(defun eas-text--rgb (color)
+  "COLOR as (R G B) in 0..1, or nil."
+  (let ((color (or (cdr (assoc color eas-text--bright-colors)) color)))
+    (cond ((and (stringp color) (string-match-p "\\`#[0-9a-fA-F]\\{6\\}\\'" color))
+           (mapcar (lambda (k) (/ (string-to-number (substring color k (+ k 2)) 16) 255.0)) '(1 3 5)))
+          ((and (stringp color) (fboundp 'color-name-to-rgb)) (ignore-errors (color-name-to-rgb color))))))
+
+(defun eas-text--tint-background ()
+  "The background a text fill tint blends against."
+  (or eas-text-tint-background (eas-text-ink-background)))
+
+(defun eas-text-tint (color alpha)
+  "COLOR at ALPHA over `eas-text--tint-background', as #rrggbb, or nil.
+The blend is made at least 0.12 and at most 0.35 strong: a 6% zone would
+otherwise vanish in a terminal cell, and a strong one bury its glyphs."
+  (let ((c (eas-text--rgb color)) (bg (eas-text--rgb (eas-text--tint-background))))
+    (when (and c bg)
+      (let ((a (min 0.35 (max 0.12 (* 2 (or alpha 0.1))))))
+        (apply #'format "#%02x%02x%02x"
+               (cl-mapcar (lambda (x y) (round (* 255 (+ (* a x) (* (- 1 a) y))))) c bg))))))
+
+(defvar eas-text--tint-memo (make-hash-table :test 'eq :weakness 'key)
+  "Props -> ((TINT . PROPS-WITH-BACKGROUND) ...), shared like props are.")
+
+(defun eas-text--tint-props (props tint)
+  "Return PROPS with background TINT, unless their face has a background."
+  (let* ((key (or props 'none))
+         (memo (gethash key eas-text--tint-memo)))
+    (or (cdr (assoc tint memo))
+        (let* ((face (plist-get props 'face))
+               (fg (and (keywordp (car-safe face)) (plist-get face :foreground)))
+               ;; A glyph on the tint is read against the tint.
+               (face (if (stringp fg)
+                         (plist-put (copy-sequence face) :foreground (or (eas-text-ink-legible-on fg tint) fg))
+                       face))
+               (out (if (and (keywordp (car-safe face)) (plist-get face :background)) props
+                      (plist-put (copy-sequence props) 'face
+                                 (cond ((null face) (list :background tint))
+                                       ((keywordp (car-safe face)) (append (list :background tint) face))
+                                       (t (list (list :background tint) face)))))))
+          (puthash key (cons (cons tint out) memo) eas-text--tint-memo)
+          out))))
+
 (defun eas-text--cell-props (g i shade)
   "The props cell I of grid G composes with; SHADE colors a brush."
   (let* ((use-dots (and (> (aref (eas-text--grid-dots g) i) 0)
                         (<= (aref (eas-text--grid-prio g) i) (aref (eas-text--grid-dot-prio g) i))))
          (p (if use-dots (aref (eas-text--grid-dot-props g) i) (aref (eas-text--grid-props g) i))))
-    (if-let* ((brush (aref (eas-text--grid-brush g) i))) (eas-text--brush-props p brush shade) p)))
+    (let ((p (if-let* ((tint (aref (eas-text--grid-tint g) i))) (eas-text--tint-props p tint) p)))
+      (if-let* ((brush (aref (eas-text--grid-brush g) i))) (eas-text--brush-props p brush shade) p))))
 
 (defun eas-text--compose-row (g row shade)
   "Return ROW of grid G as a propertized string; SHADE colors a brush.
@@ -984,12 +1068,12 @@ and its intervals only (eas-b2s.5)."
   (let* ((cols (eas-text--grid-cols g)) (base (* row cols))
          (chars (eas-text--grid-chars g)) (dots (eas-text--grid-dots g))
          (prio (eas-text--grid-prio g)) (dot-prio (eas-text--grid-dot-prio g))
-         (brush (eas-text--grid-brush g))
-         ;; Blank cells past the last glyph are trimmed, unless brushed.
+         (brush (eas-text--grid-brush g)) (tint (eas-text--grid-tint g))
+         ;; Blank cells past the last glyph are trimmed, unless brushed or tinted.
          (end (let ((col (1- cols)))
                 (while (and (>= col 0)
                             (let ((i (+ base col)))
-                              (and (eq (aref chars i) ?\s) (null (aref brush i))
+                              (and (eq (aref chars i) ?\s) (null (aref brush i)) (null (aref tint i))
                                    (or (zerop (aref dots i)) (> (aref prio i) (aref dot-prio i))))))
                   (setq col (1- col)))
                 (1+ col)))
@@ -1053,11 +1137,11 @@ the number of characters."
          (cols (eas-text--grid-cols g)) (base (* (eas-text-row-row row) cols))
          (chars (eas-text--grid-chars g)) (dots (eas-text--grid-dots g))
          (prio (eas-text--grid-prio g)) (dot-prio (eas-text--grid-dot-prio g))
-         (brush (eas-text--grid-brush g))
+         (brush (eas-text--grid-brush g)) (tint (eas-text--grid-tint g))
          (end (let ((col (1- cols)))
                 (while (and (>= col 0)
                             (let ((i (+ base col)))
-                              (and (eq (aref chars i) ?\s) (null (aref brush i))
+                              (and (eq (aref chars i) ?\s) (null (aref brush i)) (null (aref tint i))
                                    (or (zerop (aref dots i)) (> (aref prio i) (aref dot-prio i))))))
                   (setq col (1- col)))
                 (1+ col)))
@@ -1243,6 +1327,7 @@ rows they may hold now on grid G are set too (`eas-text--item-rows')."
             (aset (eas-text--grid-prio g) i -1) (aset (eas-text--grid-dots g) i 0)
             (aset (eas-text--grid-dot-props g) i nil) (aset (eas-text--grid-dot-prio g) i -1)
             (aset (eas-text--grid-cover g) i 0.0) (aset (eas-text--grid-brush g) i nil)
+            (aset (eas-text--grid-tint g) i nil)
             (setq i (1+ i))))))))
 
 (defun eas-text--meets-rows-p (a b)
@@ -1427,6 +1512,7 @@ step, or the last frame's) for later frames to restart from."
   (fillarray (eas-text--grid-prio g) -1) (fillarray (eas-text--grid-dots g) 0)
   (fillarray (eas-text--grid-dot-props g) nil) (fillarray (eas-text--grid-dot-prio g) -1)
   (fillarray (eas-text--grid-cover g) 0.0) (fillarray (eas-text--grid-brush g) nil)
+  (fillarray (eas-text--grid-tint g) nil)
   (clrhash (eas-text--grid-bands g)))
 
 (defun eas-text--steps (g scene)

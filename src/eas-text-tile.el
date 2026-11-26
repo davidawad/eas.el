@@ -33,6 +33,10 @@
 
 (defvar eas-text-trace)
 (defvar eas-text-trace-item)
+(defvar eas-text--tint)
+(declare-function eas-text--grid-tint "eas-text")
+(declare-function eas-text--writable-p "eas-text")
+(declare-function eas-text--tinted "eas-text")
 (declare-function eas-text--grid-cols "eas-text")
 (declare-function eas-text--grid-rows "eas-text")
 (declare-function eas-text--grid-cw "eas-text")
@@ -154,7 +158,7 @@ Inside CLIP, in COLOR at PRIO; PROPS go to cells nothing holds."
          (c0 (car xs)) (c1 (max (1+ c0) (cdr xs))) (r0 (car ys)) (r1 (max (1+ r0) (cdr ys)))
          (clear (eas-text-tile--clear-p item))
          (alpha (* (or (plist-get item :opacity) 1) (or (plist-get item :fillOpacity) 1)))
-         (glyph (eas-text--translucent ?█ alpha))
+         (glyph (eas-text--tinted (eas-text--translucent ?█ alpha)))
          (bg (and (not clear) (eq glyph ?█) (eas-text-tile--fill (plist-get item :fill))))
          (props (let ((p (eas-text--item-props view mark item (plist-get item :datum))))
                   (if bg (eas-text-tile--derived p bg) p)))
@@ -165,6 +169,9 @@ Inside CLIP, in COLOR at PRIO; PROPS go to cells nothing holds."
                do (cl-loop for col from (max c0 (aref clip 0) 0) below (min c1 (aref clip 2) cols)
                            for i = (+ col (* row cols))
                            when (and eas-text-trace eas-text-trace-item) do (funcall eas-text-trace col row)
+                           ;; A see-through tile tints the cell under any glyph (fc-gty.32).
+                           when (and eas-text--tint (eas-text--writable-p row))
+                           do (aset (eas-text--grid-tint g) i eas-text--tint)
                            when (and (eas-text--touch row) (>= prio (aref (eas-text--grid-prio g) i)))
                            do (if clear
                                   ;; See-through: what lies under stays, with this rect's hover.

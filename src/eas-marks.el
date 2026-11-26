@@ -269,6 +269,11 @@ BOUNDS under METRICS."
                                :fill (eas-marks-props-text-fill unit scales row)
                                :opacity (or (eas-marks--channel unit scales :opacity row) (plist-get mark :opacity) 1))
                           (when (plist-get mark :fontWeight) (list :fontWeight (plist-get mark :fontWeight)))
+                          ;; A stroke outlines the glyphs under their fill: a halo that keeps
+                          ;; a label readable over what it sits on (SVG paint-order).
+                          (when (and (stringp (plist-get mark :stroke)) (not (equal (plist-get mark :stroke) "none")))
+                            (list :stroke (plist-get mark :stroke)
+                                  :strokeWidth (or (plist-get mark :strokeWidth) 3)))
                           ;; font, fontStyle and the angle (channel or mark) the svg text takes.
                           (cl-loop for k in '(:font :fontStyle) for v = (plist-get mark k)
                                    when (stringp v) append (list k v))

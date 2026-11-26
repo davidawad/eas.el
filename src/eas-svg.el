@@ -141,7 +141,8 @@ to Courier New, each with its metric-compatible Liberation font."
 
 (defun eas-svg--text (text x y size &rest props)
   "A <text> node for TEXT at X Y with font SIZE.
-PROPS: :align :baseline :angle :fill :weight :opacity, and :font,
+PROPS: :align :baseline :angle :fill :weight :opacity, :stroke and
+:stroke-width (a halo under the glyphs), and :font,
 :style (font style) and :line-height, and :lines-down
 \(the first line on the anchor, the rest below)."
   (let* ((baseline (plist-get props :baseline))
@@ -153,6 +154,10 @@ PROPS: :align :baseline :angle :fill :weight :opacity, and :font,
                                 :font-weight (let ((w (plist-get props :weight))) (and w (format "%s" w)))
                                 :font-family (plist-get props :font) :font-style (plist-get props :style)
                                 :opacity (plist-get props :opacity)
+                                :stroke (plist-get props :stroke)
+                                :stroke-width (and (plist-get props :stroke) (plist-get props :stroke-width))
+                                :stroke-linejoin (and (plist-get props :stroke) "round")
+                                :paint-order (and (plist-get props :stroke) "stroke")
                                 :text-anchor (eas-svg--anchor (plist-get props :align))
                                 :transform (unless (zerop angle)
                                              (format "rotate(%s %s %s)" (eas-svg--n angle)
@@ -285,6 +290,7 @@ SVG path data.  ATTRS may hold :angle, degrees clockwise."
                            :opacity opacity :weight (plist-get item :fontWeight) :angle (plist-get item :angle)
                            :font (eas-svg--font-name (plist-get item :font)) :style (plist-get item :fontStyle)
                            :line-height (plist-get item :lineHeight)
+                           :stroke (plist-get item :stroke) :stroke-width (plist-get item :strokeWidth)
                            ;; Vega draws a text mark's first line on the anchor, the rest below it.
                            :lines-down t)))
       ("trail" (eas-mark-style-svg
@@ -413,6 +419,10 @@ Nil for a symbol drawn from SVG path data, left to `eas-svg--item'."
               acc (eas-svg--a " font-family=\"" (eas-svg--font-name (plist-get item :font)) acc)
               acc (eas-svg--a " font-style=\"" (plist-get item :fontStyle) acc)
               acc (eas-svg--a " opacity=\"" opacity acc)
+              acc (eas-svg--a " stroke=\"" (plist-get item :stroke) acc)
+              acc (eas-svg--a " stroke-width=\"" (and (plist-get item :stroke) (plist-get item :strokeWidth)) acc)
+              acc (eas-svg--a " stroke-linejoin=\"" (and (plist-get item :stroke) "round") acc)
+              acc (eas-svg--a " paint-order=\"" (and (plist-get item :stroke) "stroke") acc)
               acc (eas-svg--a " text-anchor=\"" (eas-svg--anchor (plist-get item :align)) acc)
               acc (eas-svg--a " transform=\"" (unless flat
                                                 (format "rotate(%s %s %s)" (eas-svg--n angle)

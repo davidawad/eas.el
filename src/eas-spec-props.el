@@ -45,7 +45,7 @@
     ("point" shape size angle color fill stroke opacity fillOpacity strokeOpacity strokeWidth clip filled xOffset yOffset)
     ("rule" size color stroke opacity strokeWidth strokeDash strokeCap clip xOffset yOffset x2Offset)
     ("tick" thickness bandSize (orient "vertical") size color stroke opacity strokeWidth strokeDash strokeCap clip xOffset yOffset)
-    ("text" align baseline dx dy angle font fontSize fontStyle fontWeight limit lineHeight ellipsis text radius color fill opacity clip xOffset yOffset)
+    ("text" align baseline dx dy angle font fontSize fontStyle fontWeight limit lineHeight ellipsis text radius color fill stroke opacity strokeWidth clip xOffset yOffset)
     (axis bandPosition domain domainCap domainColor domainDash domainOpacity domainWidth format grid gridCap gridColor gridDash gridOpacity gridWidth labelAlign labelAngle labelBaseline labelColor labelExpr labelFlush labelFont labelFontSize labelFontStyle labelFontWeight labelLimit labelOffset labelOpacity labelOverlap labelPadding labels minExtent offset orient tickBand tickCap tickColor tickCount tickDash tickOpacity tickSize tickWidth ticks title titleAlign titleAngle titleBaseline titleColor titleFont titleFontSize titleFontStyle titleFontWeight titleLimit titleOpacity titlePadding titleX titleY values)
     (legend clipHeight columnPadding columns direction format gradientLength gradientThickness labelColor labelExpr labelFont labelFontSize labelFontStyle labelFontWeight labelOffset labelOpacity legendX legendY offset orient padding rowPadding symbolFillColor symbolOpacity symbolSize symbolStrokeColor symbolStrokeWidth symbolType title titleColor titleFont titleFontSize titleFontStyle titleFontWeight titleOpacity titleOrient titlePadding values)
     (scale type domain domainMax domainMin domainMid range rangeMax rangeMin scheme reverse round clamp nice zero padding paddingInner paddingOuter)
@@ -61,7 +61,7 @@
     ("config.point" shape size angle color fill stroke opacity fillOpacity strokeOpacity strokeWidth clip filled xOffset yOffset)
     ("config.rule" size color stroke opacity strokeWidth strokeDash strokeCap clip xOffset yOffset x2Offset)
     ("config.tick" thickness bandSize (orient "vertical") size color stroke opacity strokeWidth strokeDash strokeCap clip xOffset yOffset)
-    ("config.text" align baseline dx dy angle font fontSize fontStyle fontWeight limit ellipsis color fill opacity clip xOffset yOffset))
+    ("config.text" align baseline dx dy angle font fontSize fontStyle fontWeight limit ellipsis color fill stroke opacity strokeWidth clip xOffset yOffset))
   "Alist (SCOPE . KEYS) of the properties eas draws, per scope.")
 
 (defun eas-spec-props-honored-p (scope key &optional value)

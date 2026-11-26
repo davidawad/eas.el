@@ -110,7 +110,8 @@ the cell (fc-gty.32).")
 COVER ranks a bar's glyph (`eas-text--coverage'): within one priority
 \(one mark) it takes a cell only from a lower rank, so a bar's thin end
 cannot replace its neighbour's full block.  While `eas-text--tint' is
-set the cell takes that background whether or not CHAR wins it."
+set the cell takes that background whether or not CHAR wins it, and a
+full block (a see-through area's inside) puts a blank on it."
   (when (and (< -1 col (eas-text--grid-cols g)) (< -1 row (eas-text--grid-rows g)))
     (let* ((i (+ col (* row (eas-text--grid-cols g))))
            (old (aref (eas-text--grid-prio g) i)))
@@ -119,6 +120,8 @@ set the cell takes that background whether or not CHAR wins it."
       (when (and eas-text-trace eas-text-trace-item) (funcall eas-text-trace col row))
       (when (and (eas-text--touch row) (>= prio old)
                  (or (null cover) (> prio old) (> cover (aref (eas-text--grid-cover g) i))))
+        ;; Under a tint a see-through area's full cell is the tint alone.
+        (when (and eas-text--tint (eq char ?█)) (setq char ?\s))
         (aset (eas-text--grid-chars g) i char)
         (aset (eas-text--grid-props g) i props)
         (aset (eas-text--grid-prio g) i prio)
@@ -400,6 +403,8 @@ See `eas-text-band-resolve'.  Then forget the slices."
   (let* ((ch (eas-text--grid-ch g)) (cols (eas-text--grid-cols g)) (bands (eas-text--grid-bands g))
          (slack (/ ch 4.0)))
     (unless (zerop (hash-table-count bands))
+    ;; A see-through area's cells are its tint (`eas-text--put'): no tiling.
+    (unless eas-text--tint
     (maphash (lambda (i segs)
                ;; A slice can be recorded past the grid's edge; it draws nothing.
                (when (and (< -1 i (length (eas-text--grid-prio g)))
@@ -434,7 +439,7 @@ See `eas-text-band-resolve'.  Then forget the slices."
                               (if (not bg) props
                                 (plist-put (copy-sequence props) 'face
                                            (append (list :background bg) (plist-get props 'face)))))))))))))
-             bands)
+             bands))
     (maphash (lambda (_ segs)
                (dolist (s segs) (eas-text--free-list s))
                (eas-text--free-list segs))

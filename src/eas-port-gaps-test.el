@@ -385,6 +385,20 @@
     ;; The tint is the fill: no shade glyph repeats it.
     (should-not (string-match-p "[░▒▓█]" text))))
 
+(ert-deftest eas-port-gaps-text-see-through-area-is-a-tint ()
+  "A translucent area drawn after a line keeps the line and draws no blocks."
+  (let* ((spec '(:data (:values [(:x 0 :y 2 :lo 1 :hi 9) (:x 10 :y 8 :lo 1 :hi 9)])
+                 :layer [(:mark (:type "line" :color "#d62728")
+                          :encoding (:x (:field "x" :type "quantitative") :y (:field "y" :type "quantitative")))
+                         (:mark (:type "area" :color "#1f77b4" :opacity 0.15)
+                          :encoding (:x (:field "x" :type "quantitative") :y (:field "lo" :type "quantitative")
+                                     :y2 (:field "hi")))]))
+         (text (eas-text-render (eas-compile spec :target 'text :size '(:cols 30 :rows 10)))))
+    (should-not (string-match-p "█" text))
+    (should (string-match-p "[⠀-⣿]" text))
+    (should (cl-loop for i below (length text) for f = (get-text-property i 'face text)
+                     thereis (and (consp f) (keywordp (car f)) (plist-get f :background))))))
+
 (ert-deftest eas-port-gaps-text-terminal-colors-pass-through ()
   "ANSI names draw in the terminal's palette while `eas-text-ink-terminal'."
   (let ((eas-text-ink--memo (make-hash-table :test 'equal)))

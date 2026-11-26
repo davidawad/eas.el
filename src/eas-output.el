@@ -688,11 +688,14 @@ changed (`eas-output-sync')."
   "Redisplay, then `eas-output-sync' (from the timer)."
   (setq eas-output--timer nil)
   (when (and (> (hash-table-count eas-output--surfaces) 0)
-             ;; No surface in a window of a visible frame: nothing to place.
+             ;; Nothing to place and nothing on screen to delete: skip.
+             ;; A surface that left every window (a workspace switch)
+             ;; still has placements; they must be deleted, not skipped.
              (catch 'shown
-               (maphash (lambda (buffer _)
-                          (when (and (bufferp buffer) (buffer-live-p buffer)
-                                     (get-buffer-window buffer 'visible))
+               (maphash (lambda (buffer s)
+                          (when (or (eas-output-surface-placements s)
+                                    (and (bufferp buffer) (buffer-live-p buffer)
+                                         (get-buffer-window buffer 'visible)))
                             (throw 'shown t)))
                         eas-output--surfaces)
                nil))

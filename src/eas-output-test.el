@@ -504,6 +504,30 @@ bound to the strings sent."
         (should (null (eas-output-surface buffer)))
         (kill-buffer "*eas-output-other*")))))
 
+;; A workspace switch swaps every window at once: no surface is visible
+;; afterwards, and the timer used to skip the sync, leaving the image
+;; drawn over the new workspace.
+(ert-deftest eas-output-timer-deletes-when-no-surface-is-shown ()
+  (eas-output-test--with eas-output-test--kitty
+    (let* ((eas-output 'kitty)
+           (buffer (eas-show (eas-view-open eas-output-test--line :id "away")))
+           (s (eas-output-surface buffer))
+           (window (get-buffer-window buffer)))
+      (eas-output-sync)
+      (let ((id (eas-output-surface-image s)))
+        (setq written nil)
+        (set-window-buffer window (get-buffer-create "*eas-output-other*"))
+        (should-not (get-buffer-window buffer 'visible))
+        (eas-output--timer-sync)
+        (should (eas-output-test--writes written (format "\e_Ga=d,d=i,i=%d,p=" id)))
+        (should (null (eas-output-surface-placements s)))
+        ;; Nothing left on screen: later timers send nothing.
+        (setq written nil)
+        (eas-output--timer-sync)
+        (should (null written)))
+      (kill-buffer buffer)
+      (kill-buffer "*eas-output-other*"))))
+
 (ert-deftest eas-output-placement-follows-scrolling ()
   (eas-output-test--with eas-output-test--kitty
     (let* ((eas-output 'kitty)

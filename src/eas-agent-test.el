@@ -235,6 +235,23 @@
     (should (equal (car out) 0))
     (should (string-match-p "Daily value" (cdr out)))))
 
+(ert-deftest eas-agent-cli-render-help-and-unknown-option ()
+  (let ((help (eas-agent-cli-run '("render" "--help"))))
+    (should (equal (car help) 0))
+    (should (string-match-p "Usage: bin/eas render SOURCE" (cdr help)))
+    (should (string-match-p "--backend B" (cdr help)))
+    (should (string-match-p "--cols C" (cdr help)))
+    (should (string-match-p "Example:" (cdr help)))
+    (should (string-match-p "bin/eas render line --data examples/line.data.json"
+                            (cdr help))))
+  (let* ((bad (eas-agent-cli-run '("render" "line" "--bogus" "x")))
+         (env (eas-json-parse (cdr bad))))
+    (should (equal (car bad) 1))
+    (should (equal (plist-get env :reason) "INVALID_INPUT"))
+    (should (string-match-p "render takes no option --bogus"
+                            (plist-get (plist-get env :evidence) :message)))
+    (should (> (length (plist-get env :next)) 0))))
+
 (ert-deftest eas-agent-bin-eas-runs-in-batch ()
   (let* ((process-environment (cons (concat "EMACS=" (expand-file-name invocation-name invocation-directory))
                                     process-environment))
@@ -249,6 +266,19 @@
     (let ((ok (funcall run nil "describe" "verbs")))
       (should (equal (car ok) 0))
       (should (equal (plist-get (eas-json-parse (cdr ok)) :contract) "chart/v1")))
+    (let ((help (funcall run nil "render" "--help")))
+      (message "command: bin/eas render --help\nexit code: %s\ncaptured help:\n%s"
+               (car help) (cdr help))
+      (should (equal (car help) 0))
+      (should (string-match-p "Usage: bin/eas render SOURCE" (cdr help)))
+      (should (string-match-p "Example:" (cdr help))))
+    (let* ((unknown (funcall run nil "render" "line" "--bogus" "x"))
+           (env (eas-json-parse (cdr unknown))))
+      (should (equal (car unknown) 1))
+      (should (equal (plist-get env :reason) "INVALID_INPUT"))
+      (should (string-match-p "render takes no option --bogus"
+                              (plist-get (plist-get env :evidence) :message)))
+      (should (> (length (plist-get env :next)) 0)))
     (let* ((bad (funcall run nil "check" "line"))
            (env (eas-json-parse (cdr bad))))
       (should (equal (car bad) 1))

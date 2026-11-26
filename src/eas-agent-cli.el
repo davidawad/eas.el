@@ -53,6 +53,24 @@ Return (ARGS . RAW), RAW non-nil when --raw was given."
          (t (push arg pos)))))
     (cons (append (nreverse pos) opts) raw)))
 
+(defun eas-agent-cli-help (verb)
+  "Help text for VERB, or nil when it has no CLI help text."
+  (when (equal verb "render")
+    (concat
+     "Usage: bin/eas render SOURCE [--data B] [--backend text|svg]\n"
+     "       [--cols C --rows R | --width W --height H] [--raw]\n\n"
+     "Render options:\n"
+     "  --data B       JSON bindings for a template\n"
+     "  --backend B    Output backend: text (default) or svg\n"
+     "  --cols C       Text output width in columns\n"
+     "  --rows R       Text output height in rows\n"
+     "  --width W      SVG output width in pixels\n"
+     "  --height H     SVG output height in pixels\n"
+     "  --raw          Print only the rendered output\n"
+     "  --help         Show this help\n\n"
+     "Example:\n"
+     "  bin/eas render line --data examples/line.data.json --cols 40 --rows 10\n")))
+
 (defun eas-agent-cli-run (argv)
   "Run bin/eas ARGV; return (EXIT . OUTPUT)."
   (let* ((verb (or (car argv) "describe"))
@@ -61,6 +79,9 @@ Return (ARGS . RAW), RAW non-nil when --raw was given."
          raw
          (envelope
           (cond
+           ((and (equal verb "render") (member "--help" (cdr argv)))
+            (setq raw :help)
+            nil)
            ((member verb '("-h" "--help" "help")) (eas-agent "describe" "verbs"))
            ((plist-get entry :live)
             (eas-agent-fail "INVALID_INPUT"
@@ -72,13 +93,15 @@ Return (ARGS . RAW), RAW non-nil when --raw was given."
                     (setq raw (cdr parsed))
                     (apply #'eas-agent verb (car parsed)))
                 (error (eas-agent--error-envelope verb nil err)))))))
-    (if (eq (plist-get envelope :ok) t)
+    (if (eq raw :help)
+        (cons 0 (eas-agent-cli-help verb))
+      (if (eq (plist-get envelope :ok) t)
         (cons 0 (let ((data (plist-get envelope :data)))
                   (cond ((not raw) (eas-json-pretty (eas-json-parse (eas-agent-encode envelope))))
                         ((stringp data) (if (string-suffix-p "\n" data) data (concat data "\n")))
                         ((stringp (plist-get data :output)) (concat (plist-get data :output) "\n"))
                         (t (eas-json-pretty data)))))
-      (cons 1 (eas-json-pretty (eas-json-parse (eas-agent-encode envelope)))))))
+        (cons 1 (eas-json-pretty (eas-json-parse (eas-agent-encode envelope))))))))
 
 (defun eas-agent-cli-main ()
   "Entry point for bin/eas: run `command-line-args-left' and exit."

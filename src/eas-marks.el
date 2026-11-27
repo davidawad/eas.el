@@ -718,8 +718,11 @@ Bars and areas with a discrete color/fill/detail field stack by default
          (stacks (lambda (d) (and d (equal (plist-get d :type) "quantitative") (stringp (plist-get d :stack)))))
          (measure (cond ((funcall stacks y) :y)
                         ((funcall stacks x) :x)
+                        ;; Both continuous: Vega-Lite orients bars and areas
+                        ;; vertically, so y is the measure (and y2 opts out).
                         ((and y (equal (plist-get y :type) "quantitative") (not (plist-get y :bin-end))
-                              (not (and x (equal (plist-get x :type) "quantitative") (not (plist-get x :bin-end)))))
+                              (or (not (and x (equal (plist-get x :type) "quantitative") (not (plist-get x :bin-end))))
+                                  (equal type "area")))
                          :y)
                         ((and x (equal (plist-get x :type) "quantitative") (not (plist-get x :bin-end))) :x)))
          (mdef (and measure (plist-get enc measure)))

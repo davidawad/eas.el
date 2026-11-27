@@ -95,6 +95,34 @@ The facet grid draws labels and title there."
 
 ;;; Axes squeezed below their step
 
+;;; Areas
+
+(ert-deftest eas-vl-area-ranged-with-detail-never-stacks-x ()
+  "Quantitative x and y, a y2 band and a detail field: Vega-Lite draws
+each group's band where its rows are (y is the measure and y2 opts out
+of stacking).  eas stacked x per group, so a later group's points ran
+past the plot (a fill between the legs of a broken trailing stop)."
+  (let* ((rows (vector '(:t 1 :a 10 :b 5 :seg 0) '(:t 2 :a 11 :b 5 :seg 0)
+                       '(:t 6 :a 10 :b 7 :seg 1) '(:t 7 :a 13 :b 7 :seg 1)
+                       '(:t 12 :a 14 :b 9 :seg 2) '(:t 13 :a 15 :b 9 :seg 2) '(:t 14 :a 15 :b 9 :seg 2)))
+         (spec (list :width 400 :height 200 :data (list :values rows) :mark '(:type "area")
+                     :encoding '(:x (:field "t" :type "quantitative" :scale (:domain [0 20]))
+                                 :y (:field "a" :type "quantitative" :scale (:zero :false))
+                                 :y2 (:field "b") :detail (:field "seg" :type "nominal"))))
+         (svg (eas-svg-render (eas-compile spec :target 'svg :size '(400 . 200))))
+         (xs nil) (pos 0))
+    (while (string-match "[ML]\\([0-9.]+\\)," svg pos)
+      (push (string-to-number (match-string 1 svg)) xs)
+      (setq pos (match-end 0)))
+    (should xs)
+    ;; t = 14 sits inside the 400px plot, never at t = 27.
+    (should (< (apply #'max xs) 400))
+    ;; Three bands, one per group, none collapsed to a single x.
+    (should (= 3 (cl-count-if (lambda (d) (string-match-p "Z\\'" d))
+                              (let ((p 0) ds) (while (string-match " d=\"\\([^\"]*\\)\"" svg p)
+                                                (push (match-string 1 svg) ds) (setq p (match-end 0)))
+                                   ds))))))
+
 ;;; The customization specs
 
 (provide 'eas-vl-line-test)

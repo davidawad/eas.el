@@ -82,7 +82,9 @@ serif one (Times New Roman, the generic serif) has Times's widths.")
   "Non-nil when FAMILY (default `eas-font-family') is a monospace family."
   (let ((family (or family eas-font-family)))
     (and (stringp family)
-         (string-match-p "\\`\\(?:courier\\|monospace\\|menlo\\|consolas\\|monaco\\)" (downcase family)))))
+         (let ((f (downcase family)))
+           (or (string-match-p "\\`\\(?:courier\\|monospace\\|menlo\\|consolas\\|monaco\\|hack\\b\\|inconsolata\\|iosevka\\|fira code\\)" f)
+               (string-match-p "\\bmono\\b" f))))))
 
 (defun eas-font-text-width (text size &optional weight)
   "Width in pixels of TEXT at SIZE px with font WEIGHT.

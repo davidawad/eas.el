@@ -115,5 +115,18 @@
          (ticks (plist-get (car (append (plist-get (aref (plist-get (eas-compile spec) :views) 0) :axes) nil)) :ticks)))
     (should (member "Mon 02" (mapcar (lambda (tk) (plist-get tk :label)) ticks)))))
 
+(ert-deftest eas-svg-config-font-beats-the-terminal-theme-font ()
+  ;; A spec's config.font sets the chart's font family even under a
+  ;; theme (the pixel-mode one) that names its own.
+  (let* ((spec '(:data (:values [(:x 1 :y 2) (:x 2 :y 3)]) :mark "line"
+                 :encoding (:x (:field "x" :type "quantitative") :y (:field "y" :type "quantitative"))))
+         (render (lambda (spec)
+                   (eas-svg-render (eas-view-scene (eas-view-open spec :id "font" :size '(300 . 200) :target 'svg))
+                                   (list :font "sans-serif")))))
+    (should (string-match-p "font-family=\"Times New Roman, Liberation Serif, serif\""
+                            (funcall render (append spec '(:config (:font "serif"))))))
+    (should (string-match-p "font-family=\"Georgia\"" (funcall render (append spec '(:config (:font "Georgia"))))))
+    (should (string-match-p "font-family=\"Arial, Liberation Sans, sans-serif\"" (funcall render spec)))))
+
 (provide 'eas-theme-test)
 ;;; eas-theme-test.el ends here

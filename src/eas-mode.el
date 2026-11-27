@@ -254,10 +254,18 @@ Both must have the same SVG data and the same :map hot spots."
         (move-to-column col))
       (eas-mode--readout))))
 
+(defcustom eas-pixel-font "sans-serif"
+  "Font family of kitty and sixel charts whose spec sets no config.font.
+\"sans-serif\" draws Arial, \"serif\" Times New Roman, \"monospace\"
+Courier New; any other value is used as the family name, e.g.
+\"Helvetica Neue\".  A spec's config.font overrides it."
+  :type 'string
+  :group 'eas)
+
 (defun eas-mode--pixel-theme ()
   "The SVG theme in a pixel mode: the faces' colours when the terminal has them."
   (when (eas-output--background)
-    (plist-put (eas-svg-theme-from-faces) :font "sans-serif")))
+    (plist-put (eas-svg-theme-from-faces) :font eas-pixel-font)))
 
 (defun eas-mode--pixel-redraw (view scene)
   "Draw VIEW's SCENE as pixels over blank cells, the strip on the line after.

@@ -76,11 +76,19 @@ draws a registered family only when it is also installed."
           :title (list :color fg))))
 
 (defun eas-svg--theme (theme scene)
-  "The config SCENE was compiled with, under GUI face colors or THEME."
-  (eas-theme-merge (or (plist-get scene :config) eas-theme-default)
-                     (when-let* ((bg (plist-get scene :background))) (list :background bg))
-                     (and (null theme) (display-graphic-p) (eas-svg-theme-from-faces))
-                     theme))
+  "The config SCENE was compiled with, under GUI face colors or THEME.
+A font the spec's config names (one other than the default theme's) is
+kept: the face or terminal theme supplies a font only for specs that
+leave it unset."
+  (let* ((config (or (plist-get scene :config) eas-theme-default))
+         (font (plist-get config :font))
+         (merged (eas-theme-merge config
+                                  (when-let* ((bg (plist-get scene :background))) (list :background bg))
+                                  (and (null theme) (display-graphic-p) (eas-svg-theme-from-faces))
+                                  theme)))
+    (if (and (stringp font) (not (equal font (plist-get eas-theme-default :font))))
+        (plist-put merged :font font)
+      merged)))
 
 (defun eas-svg--font (font)
   "SVG font-family for theme FONT.

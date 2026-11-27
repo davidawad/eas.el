@@ -85,6 +85,14 @@ falls back to rsvg-convert; `module' and `rsvg-convert' use only that."
   :type '(choice (const auto) (const module) (const rsvg-convert))
   :group 'eas)
 
+(defcustom eas-output-scale 1.0
+  "How much larger kitty and sixel charts draw everything: text, lines, marks.
+The chart is laid out at its window's pixel size divided by this, then
+rasterized to the full size, so 1.5 draws fonts half again as large and
+fits less on screen.  1.0 lays out at the true pixel size."
+  :type 'number
+  :group 'eas)
+
 (defcustom eas-output-cell-size nil
   "Pixel size of a terminal cell as (WIDTH . HEIGHT), or nil to ask.
 nil asks the terminal (CSI 16t, else CSI 14t over the text area) and

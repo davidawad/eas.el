@@ -74,10 +74,16 @@ nil when `eas-show' was given a target (svg or text) explicitly.")
   (and (eq (eas-view-target eas-mode--view) 'svg) (not (eas-mode--pixel-p))))
 
 (defun eas-mode--cell ()
-  "The cell size [W H]: the scene's, or the terminal's in pixel modes."
+  "The cell size [W H]: the scene's, or the terminal's in pixel modes.
+In pixel modes it is in layout pixels: the terminal's cell divided by
+`eas-output-scale', since the chart is laid out that much smaller and
+rasterized to full size."
   (if (eas-mode--pixel-p)
-      (let ((cell (eas-output-cell (eas-output-surface-caps (eas-output-surface (current-buffer))))))
-        (vector (car cell) (cdr cell)))
+      (let ((cell (eas-output-cell (eas-output-surface-caps (eas-output-surface (current-buffer)))))
+            (scale (if (and (numberp eas-output-scale) (> eas-output-scale 0)) eas-output-scale 1)))
+        (if (= scale 1)
+            (vector (car cell) (cdr cell))
+          (vector (/ (car cell) (float scale)) (/ (cdr cell) (float scale)))))
     (plist-get (plist-get (eas-view-scene eas-mode--view) :size) :cell)))
 
 (defun eas-mode-event-px (event &optional snap)
@@ -149,7 +155,8 @@ A pixel-mode chart (target svg) is as many pixels as those cells."
     ;; Pixel modes fill the cells a text chart would, at the cell size.
     (let* ((cells (eas-mode--window-size window 'text))
            (cell (with-current-buffer (window-buffer window) (eas-mode--cell))))
-      (cons (* (plist-get cells :cols) (aref cell 0)) (* (plist-get cells :rows) (aref cell 1)))))
+      (cons (round (* (plist-get cells :cols) (aref cell 0)))
+            (round (* (plist-get cells :rows) (aref cell 1))))))
    ((eq target 'svg)
     (cons (window-body-width window t)
           (- (window-body-height window t) 4
@@ -258,7 +265,8 @@ The blank cells are rewritten only when their size changes, so
 redisplay paints nothing under the image."
   (let* ((size (eas-view-size view))
          (cell (eas-mode--cell))
-         (cells (cons (max 1 (/ (car size) (aref cell 0))) (max 1 (/ (cdr size) (aref cell 1)))))
+         (cells (cons (max 1 (floor (+ (/ (car size) (float (aref cell 0))) 0.01)))
+                      (max 1 (floor (+ (/ (cdr size) (float (aref cell 1))) 0.01)))))
          (blank (eas-output-cells (car cells) (cdr cells))))
     (if (and (equal cells eas-mode--pixel-cells) (> (buffer-size) (length blank)))
         (delete-region (1+ (length blank)) (point-max))

@@ -432,6 +432,28 @@ bound to the strings sent."
   "The strings in WRITTEN matching REGEXP."
   (seq-filter (lambda (s) (string-match-p regexp s)) written))
 
+;; eas-output-scale 1.5 lays the chart out at two thirds of its cells'
+;; pixels and rasterizes it to the full size: everything draws 1.5x larger
+;; over the same cells.
+(ert-deftest eas-output-scale-lays-out-smaller-and-draws-full-size ()
+  (eas-output-test--with eas-output-test--kitty
+    (let* ((eas-output 'kitty)
+           (eas-output-scale 1.5)
+           (view (eas-view-open eas-output-test--line :id "scale"))
+           (buffer (eas-show view))
+           (s (eas-output-surface buffer)))
+      (with-current-buffer buffer
+        (pcase-let ((`(,cols . ,rows) eas-mode--pixel-cells))
+          ;; The cells still fill the window, as at scale 1.
+          (should (= cols (plist-get (eas-mode--window-size (get-buffer-window buffer) 'text) :cols)))
+          ;; Layout at 1/1.5 of the cells' pixels.
+          (should (equal (eas-view-size view)
+                         (cons (round (* cols (/ 10 1.5))) (round (* rows (/ 20 1.5))))))
+          (eas-output-sync)
+          ;; Rasterized at the cells' full pixels.
+          (should (equal (car encoded) (list (* 10 cols) (* 20 rows) 'kitty (eas-output-surface-image s))))))
+      (kill-buffer buffer))))
+
 (ert-deftest eas-output-kitty-places-over-blank-cells-and-resends-only-on-change ()
   (eas-output-test--with eas-output-test--kitty
     (let* ((eas-output 'kitty)

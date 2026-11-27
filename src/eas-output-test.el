@@ -454,6 +454,27 @@ bound to the strings sent."
           (should (equal (car encoded) (list (* 10 cols) (* 20 rows) 'kitty (eas-output-surface-image s))))))
       (kill-buffer buffer))))
 
+;; A pixel chart lays out in `eas-pixel-font', not just draws in it:
+;; a monospace font is measured as monospace, so its labels do not overlap.
+(ert-deftest eas-output-pixel-font-is-the-layout-font ()
+  (eas-output-test--with eas-output-test--kitty
+    (let* ((eas-output 'kitty)
+           (eas-pixel-font "Hack Nerd Font")
+           (view (eas-view-open eas-output-test--line :id "pfont"))
+           (buffer (eas-show view)))
+      (should (equal (plist-get (plist-get (eas-view-spec view) :config) :font) "Hack Nerd Font"))
+      (should (eas-font-mono-p "Hack Nerd Font"))
+      (should (eas-font-mono-p "JetBrains Mono"))
+      (should-not (eas-font-mono-p "Helvetica"))
+      (kill-buffer buffer))
+    ;; A spec's own font is left alone.
+    (let* ((eas-output 'kitty)
+           (eas-pixel-font "Hack Nerd Font")
+           (view (eas-view-open (append eas-output-test--line '(:config (:font "serif"))) :id "pfont2"))
+           (buffer (eas-show view)))
+      (should (equal (plist-get (plist-get (eas-view-spec view) :config) :font) "serif"))
+      (kill-buffer buffer))))
+
 (ert-deftest eas-output-kitty-places-over-blank-cells-and-resends-only-on-change ()
   (eas-output-test--with eas-output-test--kitty
     (let* ((eas-output 'kitty)

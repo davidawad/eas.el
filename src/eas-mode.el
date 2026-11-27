@@ -262,6 +262,21 @@ Courier New; any other value is used as the family name, e.g.
   :type 'string
   :group 'eas)
 
+(defun eas-mode--pixel-font-into-spec (view)
+  "Give VIEW's spec config.font `eas-pixel-font' when it names none.
+Layout measures text in the config's font; the pixel theme's font only
+draws it.  Without this a wider font (a monospace one) is laid out with
+Arial's widths and its legend labels overlap."
+  (let* ((spec (eas-view-spec view))
+         (config (and (eas-object-p spec) (plist-get spec :config))))
+    (when (and (eas-object-p spec) (stringp eas-pixel-font)
+               (not (and (eas-object-p config) (stringp (plist-get config :font)))))
+      (setf (eas-view-spec view)
+            (plist-put (copy-sequence spec) :config
+                       (plist-put (copy-sequence (if (eas-object-p config) config nil))
+                                  :font eas-pixel-font))
+            (eas-view-spec-hash-cache view) nil))))
+
 (defun eas-mode--pixel-theme ()
   "The SVG theme in a pixel mode: the faces' colours when the terminal has them."
   (when (eas-output--background)
@@ -629,7 +644,8 @@ reaches the terminal."
                  (mode (plist-get resolved :mode)))
       (setq eas-mode--output mode eas-mode--output-source source eas-mode--caller caller)
       (if (memq mode '(kitty sixel))
-          (eas-output-attach buffer mode (plist-get resolved :caps))
+          (progn (eas-output-attach buffer mode (plist-get resolved :caps))
+                 (eas-mode--pixel-font-into-spec view))
         (eas-output-detach buffer))
       (if (eq mode 'text) 'text 'svg))))
 
